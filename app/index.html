@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Medical Desert Truth Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper:#f7f6f2; --paper2:#eef0e9; --card:#fdfcf9;
+    --ink:#1f2a37; --ink-soft:#5b6674; --hairline:#d8d5cc;
+    --green:#1e7d46; --amber:#b97e0a; --grey:#848c96; --red:#bf3b3b;
+    --hl:#f5e9b8;
+    --mono:"IBM Plex Mono",Consolas,monospace;
+    --sans:"IBM Plex Sans",system-ui,sans-serif;
+    --serif:"IBM Plex Serif",Georgia,serif;
+  }
+  * { box-sizing:border-box; margin:0; }
+  body { background:var(--paper); color:var(--ink); font:14px/1.5 var(--sans); }
+  button, input { font:inherit; color:inherit; }
+  :focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+
+  header { padding:16px 24px 12px; border-bottom:2px solid var(--ink);
+           display:flex; align-items:baseline; gap:18px; flex-wrap:wrap; }
+  .eyebrow { font:600 11px/1 var(--mono); letter-spacing:.14em; text-transform:uppercase;
+             color:var(--ink-soft); }
+  header h1 { font:600 22px/1.1 var(--serif); letter-spacing:.01em; }
+  header .sub { color:var(--ink-soft); font-size:13px; }
+
+  #layout { display:flex; height:calc(100vh - 63px); }
+  #left { flex:1.15; min-width:420px; display:flex; flex-direction:column; padding:14px 10px 10px 22px; }
+  #right { flex:1; border-left:1px solid var(--hairline); overflow-y:auto; padding:20px 26px 30px;
+           background:var(--card); }
+
+  /* controls: record-tab selector */
+  #controls { display:flex; gap:2px 16px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
+  #controls .lbl { font:500 11px var(--mono); letter-spacing:.12em; text-transform:uppercase;
+                   color:var(--ink-soft); margin-right:2px; }
+  .capbtn { background:none; border:0; border-bottom:2px solid transparent; cursor:pointer;
+            padding:5px 2px; font:500 12.5px var(--mono); letter-spacing:.05em; color:var(--ink-soft); }
+  .capbtn:hover { color:var(--ink); }
+  .capbtn.active { color:var(--ink); border-bottom-color:var(--ink); font-weight:600; }
+  #pinsearch { background:var(--card); border:1px solid var(--hairline); border-radius:2px;
+               padding:6px 10px; width:160px; font-family:var(--mono); font-size:12.5px;
+               margin-left:auto; }
+  #pinsearch::placeholder { color:var(--ink-soft); }
+
+  #map { flex:1; min-height:0; position:relative; }
+  #map svg { width:100%; height:100%; }
+  .zone { cursor:pointer; stroke:var(--paper); stroke-width:1.2; }
+  .zone:hover { stroke:var(--ink); stroke-width:1.5; }
+  .zone.nocall { stroke:var(--ink-soft); stroke-dasharray:3 2; }
+  .zone.selected { stroke:var(--ink); stroke-width:2.4; }
+  .zlabel { fill:var(--ink-soft); font:500 9px var(--mono); pointer-events:none;
+            paint-order:stroke; stroke:var(--paper); stroke-width:3px; stroke-linejoin:round; }
+  .graticule { stroke:#dde0d6; stroke-width:.7; }
+  .gratlabel { fill:#b9bdb1; font:400 8.5px var(--mono); }
+
+  /* map legend box, cartographic convention */
+  #maplegend { position:absolute; left:10px; bottom:10px; background:var(--card);
+               border:1px solid var(--ink); padding:10px 14px 9px; font-size:12px; }
+  #maplegend .t { font:600 10.5px var(--mono); letter-spacing:.12em; text-transform:uppercase;
+                  margin-bottom:7px; }
+  #maplegend div { margin-bottom:3px; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px; }
+  .dot.nc { outline:1.5px dashed var(--ink-soft); outline-offset:1px; }
+
+  /* right panel: the dossier */
+  h2 { font:600 20px/1.2 var(--serif); }
+  .zone-meta { font:400 12px var(--mono); color:var(--ink-soft); margin-top:2px; letter-spacing:.03em; }
+  h3 { font:600 11px var(--mono); color:var(--ink-soft); text-transform:uppercase;
+       letter-spacing:.14em; margin:24px 0 10px; border-bottom:1px solid var(--hairline);
+       padding-bottom:5px; }
+
+  /* the signature: verdict stamp */
+  .stamp { display:inline-block; margin:14px 0 4px; padding:7px 16px 6px;
+           font:600 15px var(--mono); letter-spacing:.18em; text-transform:uppercase;
+           border:2.5px solid currentColor; box-shadow:inset 0 0 0 1.5px var(--card),
+           inset 0 0 0 3px currentColor; transform:rotate(-2deg);
+           animation:stampin .18s cubic-bezier(.2,1.4,.5,1) backwards; }
+  @keyframes stampin { from { transform:rotate(-7deg) scale(1.5); opacity:0; } }
+  @media (prefers-reduced-motion: reduce) { .stamp { animation:none; } }
+
+  /* KPI ledger line */
+  .kpis { display:flex; margin:14px 0 2px; border-top:1px solid var(--ink);
+          border-bottom:1px solid var(--ink); }
+  .kpi { flex:1; padding:9px 12px 8px; border-left:1px solid var(--hairline); }
+  .kpi:first-child { border-left:0; padding-left:2px; }
+  .kpi .v { font:600 21px/1.1 var(--serif); }
+  .kpi .l { font:500 10px var(--mono); letter-spacing:.08em; text-transform:uppercase;
+            color:var(--ink-soft); margin-top:1px; }
+
+  .note { border:1px solid; border-left-width:4px; padding:10px 14px; margin:14px 0 4px;
+          font-size:13px; background:var(--card); }
+  .note.grey { border-color:var(--grey); }
+  .note.red { border-color:var(--red); }
+  .note b:first-child { font-family:var(--mono); letter-spacing:.06em; }
+
+  /* facility ledger */
+  .fac { border-bottom:1px solid var(--hairline); padding:9px 2px; cursor:pointer; }
+  .fac:hover { background:var(--paper2); }
+  .fac .row1 { display:flex; align-items:baseline; gap:8px; }
+  .fac .name { font-weight:600; }
+  .fac .leader { flex:1; border-bottom:1px dotted var(--hairline); margin:0 2px; height:1em; }
+  .verdict { font:600 10.5px var(--mono); letter-spacing:.1em; white-space:nowrap; }
+  .fac .meta { color:var(--ink-soft); font:400 11.5px var(--mono); margin-top:2px; }
+  .receipts { display:none; margin:10px 0 4px; padding:10px 0 2px 12px;
+              border-left:2px solid var(--ink); }
+  .fac.open { background:var(--paper2); }
+  .fac.open .receipts { display:block; }
+  .ev { display:flex; gap:9px; margin-bottom:7px; font-size:12.8px; }
+  .ev .ic { font-family:var(--mono); width:14px; }
+  .ev .src { color:var(--ink-soft); }
+  .ev q { font-family:var(--mono); font-size:12px; background:var(--hl);
+          padding:1px 4px; quotes:none; }
+  .trace { margin-top:9px; font:400 11.5px/1.6 var(--mono); color:var(--ink-soft); }
+  .trace .t { font-weight:600; letter-spacing:.08em; text-transform:uppercase; font-size:10px; }
+  .trace .agent { color:var(--ink); font-weight:600; }
+
+  /* scenario */
+  #scenarioBox { display:flex; gap:8px; }
+  #scenarioNote { flex:1; background:var(--card); border:1px solid var(--hairline);
+                  border-radius:2px; padding:7px 10px; }
+  #saveBtn { background:var(--ink); color:var(--paper); border:0; border-radius:2px;
+             padding:7px 16px; cursor:pointer; font-weight:500; }
+  #saveBtn:hover { background:#334050; }
+  #savedList { margin:10px 0 0; padding:0; list-style:none; font-size:12.8px; }
+  #savedList li { padding:4px 0; border-bottom:1px dotted var(--hairline); }
+  #savedList .tag { font:600 11px var(--mono); letter-spacing:.05em; }
+
+  .placeholder { color:var(--ink-soft); margin-top:80px; text-align:center; line-height:1.8; }
+  .placeholder .big { font:600 17px var(--serif); color:var(--ink); }
+
+  @media (max-width: 900px) {
+    #layout { flex-direction:column; height:auto; }
+    #left { min-width:0; padding:12px; }
+    #map { height:60vh; }
+    #right { border-left:0; border-top:2px solid var(--ink); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="eyebrow">Trust layer · Indian health facility records</div>
+    <h1>Medical Desert Truth Map</h1>
+  </div>
+  <span class="sub">Every verdict shows its receipts — and says “no call” when the data can’t.</span>
+</header>
+<div id="layout">
+  <div id="left">
+    <div id="controls">
+      <span class="lbl">Capability</span>
+      <span id="capbtns"></span>
+      <input id="pinsearch" placeholder="PIN / district…" title="Search PIN prefix or district">
+    </div>
+    <div id="map"></div>
+  </div>
+  <div id="right">
+    <div class="placeholder">
+      <div class="big">Pick a capability, then click a zone.</div>
+      Green is proven, yellow is claimed, grey is unknown, red is a confirmed gap.
+    </div>
+  </div>
+</div>
+
+<script>
+const HEX = { VERIFIED:'#1e7d46', UNVERIFIED_CLAIM:'#b97e0a', DATA_DESERT:'#848c96', MEDICAL_DESERT:'#bf3b3b' };
+const LABEL = { VERIFIED:'VERIFIED', UNVERIFIED_CLAIM:'UNVERIFIED CLAIM',
+                DATA_DESERT:'DATA DESERT · NO-CALL', MEDICAL_DESERT:'MEDICAL DESERT' };
+const CAPS = ['ICU','MATERNITY','ONCOLOGY','ADVANCED_SURGERY','EMERGENCY'];
+let ZONES = {}, currentCap = 'ICU', selectedZone = null;
+
+// stylized India outline (lon,lat) for the demo map
+const INDIA = [[74,36.5],[76,35],[78,35.5],[79,34],[78.5,32.5],[80,30.5],[81,30],[84,29.3],
+[88,27.9],[89,28],[92,27.5],[94,29],[96,29.5],[97.5,28.5],[97,27],[95.5,26.5],[95,25],
+[94.5,23.5],[93.5,22.5],[92.5,22],[92.3,23.7],[91.5,24],[90.5,25],[89.8,25.9],[89,25.5],
+[88.2,26.4],[88,24.5],[88.9,22.8],[87,21.7],[85,19.8],[83,17.8],[81,16],[80.3,13.5],
+[80,10.5],[77.5,8],[76,10],[74.5,13],[73,15.5],[72.6,18.5],[72.5,20.2],[70.5,20.7],
+[69,22],[68.2,23.5],[70,24],[69.5,25.5],[71,27],[72,28.5],[73.5,30],[74.5,32],[73.8,33.5]];
+const PX = (lon,lat) => [ (lon-67)*20, (38-lat)*20 ];
+
+function renderMap() {
+  const path = INDIA.map((p,i)=> (i?'L':'M') + PX(...p).map(v=>v.toFixed(1)).join(',')).join(' ') + ' Z';
+  let svg = `<svg viewBox="0 0 640 660" xmlns="http://www.w3.org/2000/svg" role="img"
+                  aria-label="Map of India, zones colored by trust state">`;
+  // survey-sheet graticule
+  for (let lon=70; lon<=95; lon+=5) {
+    const [x] = PX(lon,0);
+    svg += `<line class="graticule" x1="${x}" y1="0" x2="${x}" y2="660"/>
+            <text class="gratlabel" x="${x+3}" y="652">${lon}°E</text>`;
+  }
+  for (let lat=10; lat<=35; lat+=5) {
+    const [,y] = PX(0,lat);
+    svg += `<line class="graticule" x1="0" y1="${y}" x2="640" y2="${y}"/>
+            <text class="gratlabel" x="4" y="${y-3}">${lat}°N</text>`;
+  }
+  svg += `<path d="${path}" fill="#eef0e9" stroke="#1f2a37" stroke-width="1.4"/>`;
+  const q = document.getElementById('pinsearch').value.trim().toLowerCase();
+  // labels: greedy declutter — bigger zones (and the selected one) win, neighbours stay quiet
+  const entries = Object.entries(ZONES).map(([zone,z]) => {
+    const st = z.capabilities[currentCap];
+    const [x,y] = PX(z.lon, z.lat);
+    const r = Math.max(6, Math.min(15, Math.sqrt(st.n_facilities)*0.9));
+    return { zone, z, st, x, y, r };
+  });
+  const placed = [];
+  const labelled = new Set();
+  for (const e of entries.slice().sort((a,b) =>
+        (b.zone===selectedZone) - (a.zone===selectedZone) || b.st.n_facilities - a.st.n_facilities)) {
+    const w = e.z.city.length*5.6 + e.r + 6, h = 11;
+    const box = { x1:e.x+e.r+3, y1:e.y-h/2, x2:e.x+e.r+3+w, y2:e.y+h/2 };
+    if (!placed.some(b => box.x1 < b.x2 && box.x2 > b.x1 && box.y1 < b.y2 && box.y2 > b.y1)) {
+      placed.push(box); labelled.add(e.zone);
+    }
+  }
+  for (const e of entries) {
+    const dim = q && !(e.zone.startsWith(q) || e.z.city.toLowerCase().includes(q));
+    svg += `<circle class="zone ${e.st.no_call?'nocall':''} ${e.zone===selectedZone?'selected':''}"
+       cx="${e.x.toFixed(1)}" cy="${e.y.toFixed(1)}" r="${e.r.toFixed(1)}"
+       fill="${HEX[e.st.state]}" opacity="${dim?0.12:0.95}" data-zone="${e.zone}" tabindex="0"
+       role="button" aria-label="${e.z.city}, ${LABEL[e.st.state]}">
+       <title>${e.z.city} (${e.zone}xxx) — ${LABEL[e.st.state]} — ${e.st.n_facilities} facilities</title></circle>`;
+  }
+  for (const e of entries) {   // labels above every circle
+    const dim = q && !(e.zone.startsWith(q) || e.z.city.toLowerCase().includes(q));
+    if (!dim && labelled.has(e.zone))
+      svg += `<text class="zlabel" x="${(e.x+e.r+3).toFixed(1)}" y="${(e.y+3).toFixed(1)}">${e.z.city}</text>`;
+  }
+  svg += '</svg>';
+  svg += `<div id="maplegend"><div class="t">Legend</div>
+    <div><span class="dot" style="background:${HEX.VERIFIED}"></span>Verified capability</div>
+    <div><span class="dot" style="background:${HEX.UNVERIFIED_CLAIM}"></span>Unverified claim</div>
+    <div><span class="dot nc" style="background:${HEX.DATA_DESERT}"></span>Data desert — no call</div>
+    <div><span class="dot" style="background:${HEX.MEDICAL_DESERT}"></span>Medical desert, confirmed</div></div>`;
+  document.getElementById('map').innerHTML = svg;
+  document.querySelectorAll('.zone').forEach(c => {
+    c.addEventListener('click', () => selectZone(c.dataset.zone));
+    c.addEventListener('keydown', e => { if (e.key==='Enter') selectZone(c.dataset.zone); });
+  });
+}
+
+function renderCapButtons() {
+  document.getElementById('capbtns').innerHTML = CAPS.map(c =>
+    `<button class="capbtn ${c===currentCap?'active':''}" data-cap="${c}">${c.replace('_',' ')}</button>`).join(' ');
+  document.querySelectorAll('.capbtn').forEach(b => b.addEventListener('click', () => {
+    currentCap = b.dataset.cap; renderCapButtons(); renderMap();
+    if (selectedZone) selectZone(selectedZone);
+  }));
+}
+
+async function selectZone(zone) {
+  selectedZone = zone; renderMap();
+  const z = ZONES[zone], st = z.capabilities[currentCap];
+  const right = document.getElementById('right');
+  right.innerHTML = `
+    <h2>${z.city}</h2>
+    <div class="zone-meta">PIN ${zone}xxx · ${z.state} · capability: ${currentCap.replace('_',' ')}</div>
+    <div class="stamp" style="color:${HEX[st.state]}">${LABEL[st.state]}</div>
+    <div class="kpis">
+      <div class="kpi"><div class="v">${st.n_facilities}</div><div class="l">facilities</div></div>
+      <div class="kpi"><div class="v">${st.n_verified}</div><div class="l">verified</div></div>
+      <div class="kpi"><div class="v">${st.n_unverified_claims}</div><div class="l">unbacked claims</div></div>
+      <div class="kpi"><div class="v">${Math.round(st.data_coverage*100)}%</div><div class="l">data coverage</div></div>
+    </div>
+    ${st.no_call ? `<div class="note grey"><b>NO-CALL.</b> Only ${Math.round(st.data_coverage*100)}%
+      of the records here have checkable fields. This zone looks empty because <b>data</b> is missing —
+      we refuse to call it a medical desert. Next step: survey it, don't skip it.</div>` : ''}
+    ${st.state==='MEDICAL_DESERT' ? `<div class="note red"><b>CONFIRMED GAP.</b>
+      ${Math.round(st.data_coverage*100)}% data coverage and no verified ${currentCap.replace('_',' ')}
+      anywhere in the zone — a true medical desert. Candidate for intervention.</div>` : ''}
+    <h3>Facility register — click a line for its receipts</h3>
+    <div id="faclist">Loading…</div>
+    <h3>Planning scenarios</h3>
+    <div id="scenarioBox">
+      <input id="scenarioNote" placeholder="e.g. Deploy mobile ICU unit here Q3">
+      <button id="saveBtn">Save scenario</button>
+    </div>
+    <ul id="savedList"></ul>`;
+  document.getElementById('saveBtn').addEventListener('click', saveScenario);
+  loadScenarios();
+
+  const res = await fetch(`/api/zone/${zone}/${currentCap}`);
+  const data = await res.json();
+  const interesting = data.facilities.filter(f => f.state!=='MEDICAL_DESERT').slice(0,40);
+  const rest = data.facilities.filter(f => f.state==='MEDICAL_DESERT').slice(0, 40-interesting.length+10);
+  const list = interesting.concat(rest);
+  document.getElementById('faclist').innerHTML = list.map(renderFacility).join('') ||
+    '<div class="placeholder">No records in this zone.</div>';
+  document.querySelectorAll('.fac').forEach(el =>
+    el.addEventListener('click', () => el.classList.toggle('open')));
+}
+
+function evidenceRow(name, ev) {
+  if (!ev) return '';
+  const ic = ev.found===null ? '∅' : (ev.found ? '✔' : '✕');
+  const col = ev.found===null ? 'var(--grey)' : (ev.found ? 'var(--green)' : 'var(--red)');
+  const txt = ev.found===null ? `<span class="src">field missing (${ev.source_field}) — cannot check</span>`
+    : ev.found ? `<q>${ev.source_text||''}</q> <span class="src">in ${ev.source_field}</span>`
+    : `<span class="src">no supporting evidence in ${ev.source_field}</span>`;
+  return `<div class="ev"><span class="ic" style="color:${col}">${ic}</span>
+          <span><b>${name}</b> — ${txt}</span></div>`;
+}
+
+function renderFacility(f) {
+  const ci = f.confidence_interval;
+  const trace = (f.trace?.steps||[]).map(s =>
+    `<div><span class="agent">${s.agent}</span> · ${s.action} → ${s.conclusion}</div>`).join('');
+  return `<div class="fac">
+    <div class="row1"><span class="name">${f.facility_name}</span><span class="leader"></span>
+      <span class="verdict" style="color:${HEX[f.state]}">${LABEL[f.state]}</span></div>
+    <div class="meta">${f.facility_id} · PIN ${f.pin_code} · score ${f.corroboration_score.toFixed(2)}
+      · CI ${ci[0].toFixed(2)}–${ci[1].toFixed(2)}${f.no_call?' · NO-CALL':''}</div>
+    <div class="receipts">
+      ${evidenceRow('Claim', f.evidence.claim)}
+      ${evidenceRow('Procedures', f.evidence.procedure_match)}
+      ${evidenceRow('Staff roster', f.evidence.staff_match)}
+      ${evidenceRow('Equipment', f.evidence.equipment_match)}
+      <div class="trace"><div class="t">Reasoning trace · ${f.trace_ref}</div>${trace}</div>
+    </div></div>`;
+}
+
+async function saveScenario() {
+  const note = document.getElementById('scenarioNote').value.trim();
+  if (!note || !selectedZone) return;
+  await fetch('/api/scenarios', { method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ capability: currentCap, zone: selectedZone, note }) });
+  document.getElementById('scenarioNote').value = '';
+  loadScenarios();
+}
+
+async function loadScenarios() {
+  const res = await fetch('/api/scenarios');
+  const rows = await res.json();
+  const el = document.getElementById('savedList');
+  if (el) el.innerHTML = rows.slice(0,8).map(r =>
+    `<li><span class="tag">${r.zone}xxx · ${r.capability}</span> — ${r.note}</li>`).join('');
+}
+
+(async function init() {
+  ZONES = await (await fetch('/api/zones')).json();
+  renderCapButtons(); renderMap();
+  document.getElementById('pinsearch').addEventListener('input', renderMap);
+})();
+</script>
+</body>
+</html>
